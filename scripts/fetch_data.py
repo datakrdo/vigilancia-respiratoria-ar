@@ -45,6 +45,17 @@ SALUD_PACKAGE = "vigilancia-de-infecciones-respiratorias-agudas"
 RESPIRATORY_FILE = re.compile(
     r"^(informacion-publica-respiratorias-nacional(?!-hasta-20220905)|vigilancia-respiratorias-agudas-2018)"
 )
+# Files we skip on purpose. A name that neither matches above nor is listed here is reported as
+# unknown, so a renamed release fails CI instead of being silently ignored.
+IGNORED_FILES = {
+    "vigilancia-de-dengue-y-zika-201812.xls",
+    "vigilancia-de-infecciones-respiratorias-agudas-20181228.csv",
+    "vigilancia-de-infecciones-respiratorias-agudas.csv",
+    "vigilancia-de-infecciones-respiratorias-agudas.xls",
+    "vigilancia-de-infecciones-respiratorias-agudas.json",
+    "informacion-publica-respiratorias-nacional-hasta-20220905.xls",
+    "dataset_informacion-publica-respiratorias-nacional-hasta-20230921.xlsx",
+}
 # INDEC population estimates at 1 July of each year, by department and sex (Census 2022 base).
 # PostgREST-style API; the server caps a page at 1000 rows.
 INDEC_API = "https://api.indec.gob.ar/v1/estimaciones_poblacion_departamento_2022_2035"
@@ -124,12 +135,20 @@ def _download_population(out: Path) -> Path:
     return dest
 
 
-def download(out: Path) -> list[Path]:
+def _wanted(name: str) -> bool:
+    return name.lower().endswith((".csv", ".xls", ".xlsx")) and bool(RESPIRATORY_FILE.match(name))
+
+
+def download(out: Path) -> tuple[list[Path], list[str]]:
+    """Returns the CSVs to upload and the portal file names nobody has classified."""
     targets: list[tuple[Path, str]] = []
+    unknown: list[str] = []
     for url in _resources(SALUD_API + SALUD_PACKAGE):
         name = _name(url)
-        if name.lower().endswith((".csv", ".xls", ".xlsx")) and RESPIRATORY_FILE.match(name):
+        if _wanted(name):
             targets.append((out / "respiratory" / name, url))
+        elif name not in IGNORED_FILES:
+            unknown.append(name)
 
     files: list[Path] = [_download_population(out)]
     for dest, url in targets:
@@ -140,7 +159,7 @@ def download(out: Path) -> list[Path]:
         if dest.suffix.lower() in (".xls", ".xlsx"):
             files.append(_to_csv(dest))
     # staging only reads CSVs; the Excel originals stay local
-    return [f for f in files if f.suffix.lower() == ".csv"]
+    return [f for f in files if f.suffix.lower() == ".csv"], unknown
 
 
 def upload(files: list[Path], out: Path, volume: str) -> int:
@@ -179,12 +198,14 @@ def main() -> None:
     ap.add_argument("--upload", metavar="VOLUME_PATH", help="e.g. /Volumes/workspace/bronze/raw_data")
     args = ap.parse_args()
 
-    files = download(args.out)
+    files, unknown = download(args.out)
+    for name in unknown:
+        print(f"unknown file on the portal, not downloaded: {name!r}")  # repr: external input
     sent = upload(files, args.out, args.upload.rstrip("/")) if args.upload else 0
     print(f"{len(files)} csv files, {sent} uploaded")
     if gh := os.environ.get("GITHUB_OUTPUT"):
         with open(gh, "a") as f:
-            f.write(f"uploaded={sent}\n")
+            f.write(f"uploaded={sent}\nunknown={len(unknown)}\n")
 
 
 if __name__ == "__main__":

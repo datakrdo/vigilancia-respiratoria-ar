@@ -128,7 +128,7 @@ The source publishes irregularly (from a week to several months apart), so CI
 (`.github/workflows/ci.yml`) checks **every Monday**: `scripts/fetch_data.py`
 downloads the files, uploads only the new or changed ones to the Volume, and only then runs
 `dbt build` (which also records revisions in the snapshot). The load is incremental: `int_snvs_all_revisions` only resolves files that are new or were replaced since the last run (`dbt build --full-refresh` rebuilds everything), regenerates the dbt docs and
-redeploys the site to GitHub Pages. Nothing new → nothing rebuilt. On pull requests it runs
+redeploys the site to GitHub Pages. Nothing new → nothing rebuilt. If the portal lists a file with an unrecognized name, the run fails so it gets noticed. On pull requests it runs
 `sqlfluff lint` and `dbt parse` with a dummy profile (no secrets). Needs the repo secrets
 `DATABRICKS_HOST`, `DATABRICKS_HTTP_PATH`, `DATABRICKS_TOKEN`.
 

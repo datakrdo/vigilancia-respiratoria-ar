@@ -66,6 +66,7 @@ jobs:
     if: github.event_name != 'pull_request'
     outputs:
       refreshed: ${{ steps.gate.outputs.refreshed }}
+      unknown: ${{ steps.fetch.outputs.unknown }}
     env:
       DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
       DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
@@ -199,3 +200,27 @@ jobs:
 
       - id: deploy
         uses: actions/deploy-pages@v4
+
+  # Fails the run (GitHub emails on failure) when the portal lists a file fetch_data.py does
+  # not recognize. A separate job, so build and pages still publish the known files.
+  unknown-files:
+    needs: build
+    if: needs.build.outputs.unknown != '0'
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "::error::Unrecognized file on the source portal. See the fetch step log in the build job, then add it to RESPIRATORY_FILE or IGNORED_FILES in scripts/fetch_data.py."
+          exit 1
+
+  # GitHub disables schedules in public repos after 60 days without repo activity, and
+  # data refreshes never commit. Re-enabling the workflow is meant to reset that timer.
+  # shortcut: the reset is not documented by GitHub, revisit if the warning email returns.
+  keepalive:
+    runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request'
+    permissions:
+      actions: write
+    steps:
+      - run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/enable"
+        env:
+          GH_TOKEN: ${{ github.token }}

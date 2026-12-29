@@ -134,7 +134,7 @@ La fuente publica de forma irregular (entre una semana y varios meses), así que
 (`.github/workflows/ci.yml`) revisa **todos los lunes**: `scripts/fetch_data.py`
 descarga los archivos, sube al Volume solo los nuevos o modificados y recién entonces corre
 `dbt build` (que también registra revisiones en el snapshot). La carga es incremental: `int_snvs_all_revisions` solo resuelve los archivos nuevos o reemplazados desde la última corrida (`dbt build --full-refresh` reconstruye todo), regenera la documentación de dbt
-y vuelve a desplegar el sitio en GitHub Pages. Sin novedades no se reconstruye nada. En pull
+y vuelve a desplegar el sitio en GitHub Pages. Sin novedades no se reconstruye nada. Si el portal lista un archivo con un nombre no reconocido, la corrida falla para que se note. En pull
 requests corre `sqlfluff lint` y `dbt parse` con un perfil ficticio (sin secrets). Requiere los
 secrets `DATABRICKS_HOST`, `DATABRICKS_HTTP_PATH` y `DATABRICKS_TOKEN`.
 
