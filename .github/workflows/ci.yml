@@ -80,7 +80,7 @@ jobs:
 
       - run: uv sync --frozen --group ingest
 
-      - uses: databricks/setup-cli@29d6ef6fff8633171b332ddf59dcf0989cb3c42f # v1.33.0
+      - uses: databricks/setup-cli@50445f58300e35bc0d52e91cd1831ee3c7a0e17b # v1.34.0
 
       - name: Fetch raw files and sync new ones to the Volume
         id: fetch
